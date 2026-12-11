@@ -417,14 +417,14 @@ const SHIPS = [
 
 const PORTS = [
   { id: 'ayutthaya', icon: '👑', name: 'อโยธยา', region: 'ราชธานีสยาม', x: 0.35, y: 0.48, reqShip: 0, risk: 0.08,
-    desc: 'ศูนย์กลางการค้าแห่งอุษาคเนย์ ขึ้นชื่อเรื่องข้าวสาร ไม้ฝาง หนังกวาง และงาช้าง',
-    bias: { rice: 0.65, sappan: 0.68, deerskin: 0.72, pepper: 1.15, tin: 1.05, porcelain: 1.32, silk: 1.35, tea: 1.30, ivory: 0.72, copper: 1.42 } },
+    desc: 'แหล่งข้าวสารและไม้ฝางราคาถูก รับซื้อหนังกวาง พริกไทย และเครื่องลายครามราคาดี',
+    bias: { rice: 0.64, sappan: 0.72, deerskin: 1.24, pepper: 1.25, tin: 1.15, porcelain: 1.34, silk: 1.36, tea: 1.32, ivory: 0.72, copper: 1.42 } },
   { id: 'mergui', icon: '🐘', name: 'มะริด', region: 'ฝั่งอันดามัน', x: 0.16, y: 0.56, reqShip: 0, risk: 0.14,
-    desc: 'เมืองท่าประตูสู่มหาสมุทรอินเดีย แหล่งดีบุก งาช้าง และผ้าไหมส่งต่ออินเดีย',
-    bias: { rice: 1.22, sappan: 0.90, deerskin: 0.95, pepper: 0.85, tin: 0.65, porcelain: 1.25, silk: 1.18, tea: 1.20, ivory: 0.76, copper: 1.28 } },
+    desc: 'แหล่งหนังกวาง ดีบุก และงาช้างราคาถูก รับซื้อข้าวสารและไม้ฝางราคาสูง',
+    bias: { rice: 1.26, sappan: 1.30, deerskin: 0.64, pepper: 0.85, tin: 0.65, porcelain: 1.25, silk: 1.18, tea: 1.20, ivory: 0.76, copper: 1.28 } },
   { id: 'patani', icon: '🌶️', name: 'ปัตตานี', region: 'คาบสมุทรมลายู', x: 0.38, y: 0.72, reqShip: 0, risk: 0.18,
-    desc: 'เมืองท่าพริกไทยและเครื่องเทศสำคัญ เชื่อมต่อพ่อค้ามลายูและจีน',
-    bias: { rice: 1.28, sappan: 1.12, deerskin: 1.15, pepper: 0.62, tin: 0.78, porcelain: 1.15, silk: 1.20, tea: 1.18, ivory: 1.18, copper: 1.25 } },
+    desc: 'แหล่งไม้ฝางและพริกไทยราคาถูก ขาดแคลนข้าวสารและหนังกวางอย่างมาก',
+    bias: { rice: 1.42, sappan: 0.70, deerskin: 1.32, pepper: 0.62, tin: 0.78, porcelain: 1.15, silk: 1.20, tea: 1.18, ivory: 1.18, copper: 1.25 } },
   { id: 'malacca', icon: '⚓', name: 'มะละกา', region: 'ช่องแคบมะละกา', x: 0.33, y: 0.87, reqShip: 1, risk: 0.28,
     desc: 'ชุมทางเรือกำปั่นวิลันดาและโปรตุเกส แหล่งรับซื้อข้าว พริกไทย และเครื่องเทศราคาสูง',
     bias: { rice: 1.40, sappan: 1.25, deerskin: 1.18, pepper: 0.75, tin: 0.72, porcelain: 1.10, silk: 1.22, tea: 1.25, ivory: 1.38, copper: 1.18 } },
@@ -654,33 +654,39 @@ function advanceTime(days, s = state) {
 }
 
 function refreshAllMarkets(s, isInit = false) {
-  // Generate 1 market rumor/event
   const unlockedGoods = GOODS.filter(g => g.reqRank <= s.rank);
   const unlockedPorts = PORTS.filter(p => p.reqShip <= s.shipTier);
-  const targetPort = unlockedPorts[Math.floor(Math.random() * unlockedPorts.length)] || PORTS[0];
-  const targetGood = unlockedGoods[Math.floor(Math.random() * unlockedGoods.length)] || GOODS[0];
-  const isBoom = Math.random() < 0.6;
+
+  // Pick 1 boom event and 1 crash event across unlocked ports/goods
+  const boomPort = unlockedPorts[Math.floor(Math.random() * unlockedPorts.length)] || PORTS[0];
+  const boomGood = unlockedGoods[Math.floor(Math.random() * unlockedGoods.length)] || GOODS[0];
+  const crashCandidates = unlockedPorts.filter(p => p.id !== boomPort.id);
+  const crashPort = (crashCandidates.length ? crashCandidates : unlockedPorts)[Math.floor(Math.random() * (crashCandidates.length || unlockedPorts.length))] || PORTS[1];
+  const crashGoods = unlockedGoods.filter(g => g.id !== boomGood.id);
+  const crashGood = (crashGoods.length ? crashGoods : unlockedGoods)[Math.floor(Math.random() * (crashGoods.length || unlockedGoods.length))] || GOODS[0];
+
   s.rumor = {
-    portId: targetPort.id,
-    goodId: targetGood.id,
-    type: isBoom ? 'boom' : 'crash',
-    mult: isBoom ? 1.42 : 0.68,
-    text: isBoom
-      ? `ข่าวด่วน: ${targetPort.name} ขาดแคลน${targetGood.name}อย่างหนัก ราคารับซื้อพุ่งสูง!`
-      : `ข่าวตลาด: ${targetGood.name} ล้นตลาดที่${targetPort.name} ราคาถูกลงมาก!`
+    portId: boomPort.id,
+    goodId: boomGood.id,
+    type: 'boom',
+    mult: 1.45,
+    crashPortId: crashPort.id,
+    crashGoodId: crashGood.id,
+    crashMult: 0.65,
+    text: `📈 ${boomPort.name} ขาดแคลน${boomGood.name}ราคาพุ่ง! • 📉 ${crashPort.name} ${crashGood.name}ล้นตลาดราคาถูก!`
   };
 
   PORTS.forEach(p => {
     if (!s.markets[p.id]) s.markets[p.id] = {};
     GOODS.forEach(g => {
       const bias = p.bias[g.id] || 1.0;
-      const noise = 0.86 + Math.random() * 0.28;
+      const noise = 0.78 + Math.random() * 0.44; // ±22% dynamic swing
       let rumorMult = 1.0;
-      if (s.rumor && s.rumor.portId === p.id && s.rumor.goodId === g.id) {
-        rumorMult = s.rumor.mult;
-      }
+      if (s.rumor.portId === p.id && s.rumor.goodId === g.id) rumorMult = s.rumor.mult;
+      else if (s.rumor.crashPortId === p.id && s.rumor.crashGoodId === g.id) rumorMult = s.rumor.crashMult;
+
       const price = Math.max(15, Math.round(g.base * bias * noise * rumorMult));
-      const baseStock = Math.round((22 / bias) + Math.random() * 16 + (s.patrons.kongsi || 0) * 4);
+      const baseStock = Math.round((22 / bias) + Math.random() * 18 + (s.patrons.kongsi || 0) * 4);
       const prev = s.markets[p.id][g.id]?.price || price;
       const trend = price > prev * 1.06 ? 'up' : price < prev * 0.94 ? 'down' : 'flat';
       s.markets[p.id][g.id] = { price, stock: clamp(baseStock, 6, 95), trend };
@@ -1930,6 +1936,7 @@ function renderMarketTab(container) {
             <span class="text-amber-300 font-bold tabular-nums">ซื้อ ${fmt(buyP)}</span>
             <span class="text-amber-100/35">|</span>
             <span class="text-emerald-300 font-bold tabular-nums">ขาย ${fmt(sellP)}</span>
+            ${m.trend === 'up' ? '<span class="text-amber-300 font-bold" title="ราคาขึ้นจากรอบก่อน">▲</span>' : m.trend === 'down' ? '<span class="text-sky-300 font-bold" title="ราคาลดลงจากรอบก่อน">▼</span>' : ''}
             ${profitBadge}
           </div>
         </div>
