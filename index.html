@@ -170,12 +170,22 @@ button:focus-visible, [tabindex]:focus-visible { outline: 2px solid #e0af56; out
           <div class="text-amber-100/60">ไพร่ สู่ เจ้าพระยา</div>
         </div>
       </div>
-      <div class="flex flex-col sm:flex-row gap-3 pt-1">
-        <button id="btn-continue-game" class="hidden flex-1 py-3 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition shadow-lg">
+      <div class="space-y-2 pt-1">
+        <label for="input-player-name" class="block text-xs font-semibold text-amber-200/85">
+          ✍️ ตั้งชื่อวาณิชของคุณ (สำหรับบันทึกทำเนียบ Top 10)
+        </label>
+        <input id="input-player-name" type="text" maxlength="24" placeholder="เช่น พ่อค้าทอง, ออกขุนศรี"
+          class="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-amber-500/40 text-amber-100 placeholder-amber-100/35 text-sm focus:outline-none focus:border-amber-400" />
+      </div>
+      <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+        <button id="btn-continue-game" class="hidden flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition shadow-lg">
           ▶ เล่นต่อจากเซฟล่าสุด
         </button>
-        <button id="btn-new-game" class="flex-1 py-3 px-5 rounded-xl btn-gold shadow-lg">
+        <button id="btn-new-game" class="flex-1 py-3 px-4 rounded-xl btn-gold shadow-lg">
           ⚓ เริ่มต้นการเดินทางใหม่
+        </button>
+        <button id="btn-start-top10" class="py-3 px-4 rounded-xl bg-black/45 hover:bg-black/65 gold-border text-amber-200 font-bold text-sm transition">
+          🏆 Top 10
         </button>
       </div>
     </div>
@@ -204,14 +214,16 @@ button:focus-visible, [tabindex]:focus-visible { outline: 2px solid #e0af56; out
     <div class="flex items-center gap-2.5 min-w-0 order-1">
       <div class="w-9 h-9 shrink-0 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-lg" aria-hidden="true">👑</div>
       <div class="min-w-0">
-        <div class="flex items-center gap-2 flex-wrap">
-          <span id="hud-rank" class="font-bold text-sm sm:text-base text-amber-300 truncate max-w-[10rem] sm:max-w-none">ไพร่ (พ่อค้าเร่)</span>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span id="hud-player-name" class="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 font-bold truncate max-w-[8rem] sm:max-w-[11rem]">พ่อค้าเร่</span>
+          <span id="hud-rank" class="font-bold text-sm sm:text-base text-amber-300 truncate max-w-[9rem] sm:max-w-none">ไพร่ (พ่อค้าเร่)</span>
           <span id="hud-port-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-sky-900/60 border border-sky-400/30 text-sky-200">📍 อโยธยา</span>
         </div>
         <div id="hud-date" class="text-[11px] text-amber-100/65 truncate">ปีที่ 1 เดือน 1 • ลมมรสุมตะวันออกเฉียงเหนือ</div>
       </div>
     </div>
     <div class="flex items-center gap-1.5 order-2 lg:order-3">
+      <button id="btn-top10" class="px-2 py-1.5 rounded-lg bg-black/40 gold-border hover:bg-amber-500/20 transition text-xs font-bold text-amber-200" title="ทำเนียบ Top 10" aria-label="เปิดทำเนียบ Top 10">🏆 Top 10</button>
       <button id="btn-mute" class="p-1.5 rounded-lg bg-black/40 gold-border hover:bg-amber-500/20 transition" title="เปิด/ปิดเสียง" aria-label="เปิดหรือปิดเสียง" aria-pressed="false">🔊</button>
       <button id="btn-reset-prompt" class="p-1.5 rounded-lg bg-black/40 gold-border hover:bg-rose-500/20 transition" title="เริ่มใหม่" aria-label="เริ่มเกมใหม่">🔄</button>
     </div>
@@ -235,6 +247,9 @@ button:focus-visible, [tabindex]:focus-visible { outline: 2px solid #e0af56; out
       </div>
       <div class="stat" id="stat-hull" title="สภาพเรือ">
         <span aria-hidden="true">🛠️</span><span id="hud-hull" class="font-bold text-rose-300 tabular-nums">100%</span>
+      </div>
+      <div class="stat" id="stat-timer" title="เวลาที่ใช้ในการเล่น">
+        <span aria-hidden="true">⏱️</span><span id="hud-timer" class="font-bold text-amber-200 tabular-nums">00:00</span>
       </div>
     </div>
   </div>
@@ -319,6 +334,10 @@ button:focus-visible, [tabindex]:focus-visible { outline: 2px solid #e0af56; out
 'use strict';
 
 const SAVE_KEY = 'ayutthaya_merchant_v3';
+const TOP10_KEY = 'ayutthaya_merchant_top10_v1';
+const PLAYER_NAME_KEY = 'ayutthaya_player_name_v1';
+// หากต้องการเก็บ Top 10 ออนไลน์ข้ามเครื่อง ให้นำ Web App URL จาก Google Apps Script มาใส่ตรงนี้
+const LEADERBOARD_API_URL = '';
 
 // ========================
 // 1. AUDIO (Web Audio API)
@@ -505,8 +524,12 @@ let ui = {
   lastHud: {}
 };
 
-function createFreshState() {
+function createFreshState(playerName) {
+  const cleanName = (playerName || '').trim().slice(0, 24) || 'พ่อค้าเร่';
   const s = {
+    playerName: cleanName,
+    elapsedMs: 0,
+    winElapsedMs: null,
     year: 1,
     month: 1,
     day: 1,
@@ -548,6 +571,8 @@ function loadState() {
       if (PORTS.some(p => !parsed.markets[p.id])) {
         refreshAllMarkets(parsed, true);
       }
+      if (!parsed.playerName) parsed.playerName = 'พ่อค้าเร่';
+      if (typeof parsed.elapsedMs !== 'number') parsed.elapsedMs = 0;
       return parsed;
     }
   } catch (_) {}
@@ -568,6 +593,101 @@ const getPort = id => PORTS.find(p => p.id === id) || PORTS[0];
 const getGood = id => GOODS.find(g => g.id === id);
 const getShip = tier => SHIPS[tier] || SHIPS[0];
 const getRank = lv => RANKS[lv] || RANKS[0];
+
+function escapeHtml(str) {
+  return String(str || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function formatDuration(ms) {
+  const totalSec = Math.max(0, Math.floor((ms || 0) / 1000));
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const pad = n => String(n).padStart(2, '0');
+  return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
+}
+
+function formatDurationThai(ms) {
+  const totalSec = Math.max(0, Math.floor((ms || 0) / 1000));
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const totalMins = (totalSec / 60).toFixed(1);
+  if (hrs > 0) return `${hrs} ชม. ${mins} นาที ${secs} วินาที`;
+  return `${mins} นาที ${secs} วินาที (${totalMins} นาที)`;
+}
+
+function loadTop10() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(TOP10_KEY) || '[]');
+    return Array.isArray(arr) ? arr : [];
+  } catch (_) { return []; }
+}
+
+function saveTop10Entry(entry) {
+  const list = loadTop10();
+  list.push(entry);
+  list.sort((a, b) => a.elapsedMs - b.elapsedMs || b.silver - a.silver);
+  const top10 = list.slice(0, 10);
+  try { localStorage.setItem(TOP10_KEY, JSON.stringify(top10)); } catch (_) {}
+  const rankIdx = top10.findIndex(x => x.id === entry.id);
+
+  if (LEADERBOARD_API_URL) {
+    try {
+      fetch(LEADERBOARD_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(entry)
+      }).catch(() => {});
+    } catch (_) {}
+  }
+  return { top10, rank: rankIdx >= 0 ? rankIdx + 1 : null };
+}
+
+function renderTop10Rows(list) {
+  if (!list.length) {
+    return '<div class="p-4 text-center text-xs text-amber-100/60 bg-black/30 rounded-xl">ยังไม่มีผู้พิชิตตำแหน่ง <strong>เจ้าพระยาเจ้าสมุทร</strong><br>ลองไต่ยศให้ถึงขั้นสูงสุดเพื่อจารึกชื่อเป็นคนแรก!</div>';
+  }
+  return `<div class="space-y-1.5 max-h-72 overflow-y-auto pr-1">${list.map((r, i) => {
+    const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`;
+    return `
+      <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-black/35 border ${i === 0 ? 'border-amber-400/60' : 'border-amber-500/20'} text-xs">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-6 text-center font-bold shrink-0">${medal}</span>
+          <div class="min-w-0">
+            <div class="font-bold text-amber-200 truncate">${escapeHtml(r.name)}</div>
+            <div class="text-[10px] text-amber-100/55">🪙 ${fmt(r.silver)} • ⛵ ${r.voyages || 0} เที่ยว • ${escapeHtml(r.dateStr || '')}</div>
+          </div>
+        </div>
+        <div class="text-right shrink-0">
+          <div class="font-bold text-emerald-300 tabular-nums">⏱️ ${formatDuration(r.elapsedMs)}</div>
+          <div class="text-[10px] text-amber-100/55">${((r.elapsedMs || 0) / 60000).toFixed(1)} นาที</div>
+        </div>
+      </div>`;
+  }).join('')}</div>`;
+}
+
+async function openLeaderboardModal() {
+  let list = loadTop10();
+  openModal({
+    icon: '🏆',
+    title: 'ทำเนียบ Top 10 เจ้าพระยาเจ้าสมุทร',
+    subtitle: 'จัดอันดับตามเวลาที่ใช้ไต่ยศจากไพร่สู่เจ้าพระยาเร็วที่สุด',
+    bodyHtml: `<div id="leaderboard-box">${renderTop10Rows(list)}</div>`,
+    actions: [{ label: 'ปิดหน้าต่าง', primary: true }]
+  });
+
+  if (LEADERBOARD_API_URL) {
+    try {
+      const res = await fetch(LEADERBOARD_API_URL);
+      const data = await res.json();
+      if (Array.isArray(data) && $('leaderboard-box')) {
+        const sorted = data.slice().sort((a, b) => a.elapsedMs - b.elapsedMs).slice(0, 10);
+        $('leaderboard-box').innerHTML = renderTop10Rows(sorted);
+      }
+    } catch (_) {}
+  }
+}
 
 function getCargoUsed(s = state) {
   return Object.values(s.cargo).reduce((sum, item) => sum + (item.qty || 0), 0);
@@ -1734,18 +1854,36 @@ function promoteRank() {
 
   if (next.level === 6 && !state.won) {
     state.won = true;
+    state.winElapsedMs = state.elapsedMs;
+    const nowStr = new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+    const entry = {
+      id: `${Date.now()}_${Math.floor(Math.random() * 9999)}`,
+      name: state.playerName || 'พ่อค้าเร่',
+      elapsedMs: state.winElapsedMs,
+      silver: state.silver,
+      fame: state.fame,
+      voyages: state.stats.voyages,
+      dateStr: nowStr
+    };
+    const { rank: topRank } = saveTop10Entry(entry);
+    const rankLine = topRank
+      ? `<div class="text-emerald-300 font-bold">🏆 จารึกชื่อในทำเนียบ Top 10 อันดับที่ #${topRank}!</div>`
+      : '<div class="text-amber-100/70">บันทึกสถิติเรียบร้อยแล้ว (ยังไม่ติด Top 10)</div>';
+
     openModal({
       icon: '👑',
       title: 'ทรงพระเจริญ! สู่ตำแหน่งเจ้าพระยาเจ้าสมุทร',
-      subtitle: `ใช้เวลา ${state.year} ปี ${state.month} เดือน • เดินเรือ ${state.stats.voyages} เที่ยว`,
+      subtitle: `${escapeHtml(entry.name)} • ใช้เวลาเล่นจริง ${formatDurationThai(state.winElapsedMs)}`,
       bodyHtml: `<p>คุณได้ไต่เต้าจากพ่อค้าเร่เรือสำเภาเล็ก สู่ยอดขุนนางผู้กุมอำนาจการค้าทางทะเลแห่งกรุงศรีอยุธยาได้อย่างสง่างาม!</p>
-        <div class="mt-3 p-3 rounded-xl bg-black/40 gold-border text-xs space-y-1">
-          <div>🪙 เงินคงคลัง: <strong class="text-amber-300">${fmt(state.silver)} ตำลึง</strong></div>
-          <div>⭐ ชื่อเสียงรวม: <strong class="text-yellow-200">${fmt(state.fame)}</strong></div>
-          <div>⚖️ จำนวนการซื้อขาย: <strong class="text-emerald-300">${fmt(state.stats.trades)} ครั้ง</strong></div>
+        <div class="mt-3 p-3 rounded-xl bg-black/40 gold-border text-xs space-y-1.5">
+          <div>⏱️ เวลาที่ใช้จริง: <strong class="text-emerald-300">${formatDurationThai(state.winElapsedMs)}</strong></div>
+          ${rankLine}
+          <div>🗓️ เวลาในเกม: <strong class="text-amber-200">${state.year} ปี ${state.month} เดือน • เดินเรือ ${state.stats.voyages} เที่ยว</strong></div>
+          <div>🪙 เงินคงคลัง: <strong class="text-amber-300">${fmt(state.silver)} ตำลึง</strong> • ⭐ ชื่อเสียง ${fmt(state.fame)}</div>
         </div>`,
       actions: [
-        { label: '⛵ เล่นต่อในฐานะเจ้าพระยา', primary: true },
+        { label: '🏆 ดูทำเนียบ Top 10', primary: true, onClick: () => openLeaderboardModal() },
+        { label: '⛵ เล่นต่อในฐานะเจ้าพระยา' },
         { label: '🔄 เริ่มการเดินทางรอบใหม่', onClick: () => resetNewGame() }
       ]
     });
@@ -1776,8 +1914,10 @@ function renderHud() {
   const wind = getMonsoon(state.month);
   const cargoUsed = getCargoUsed();
 
+  $('hud-player-name').textContent = state.playerName || 'พ่อค้าเร่';
   $('hud-rank').textContent = rank.title;
   $('hud-port-badge').textContent = ui.sailing ? `⛵ กลางทะเล` : `📍 ${port.name}`;
+  $('hud-timer').textContent = formatDuration(state.won && state.winElapsedMs != null ? state.winElapsedMs : state.elapsedMs);
   $('hud-date').textContent = `ปีที่ ${state.year} เดือน ${state.month} • ${wind.name}`;
   $('map-wind-label').textContent = `💨 ${wind.name.replace('ลมมรสุม', 'มรสุม')} (${wind.hint})`;
 
@@ -2269,8 +2409,33 @@ function renderAll() {
 // ========================
 // 10. BOOTSTRAP & EVENTS
 // ========================
+let timerIntervalId = null;
+function startTimerLoop() {
+  if (timerIntervalId) clearInterval(timerIntervalId);
+  let lastTick = Date.now();
+  timerIntervalId = setInterval(() => {
+    const now = Date.now();
+    const dt = now - lastTick;
+    lastTick = now;
+    if (!state || state.won || !$('start-screen').classList.contains('hidden')) return;
+    state.elapsedMs = (state.elapsedMs || 0) + Math.min(dt, 2500);
+    const tEl = $('hud-timer');
+    if (tEl) tEl.textContent = formatDuration(state.elapsedMs);
+    if (Math.floor(state.elapsedMs / 1000) % 5 === 0) saveState();
+  }, 1000);
+}
+
+function getInputPlayerName() {
+  const val = ($('input-player-name')?.value || '').trim().slice(0, 24);
+  if (val) {
+    try { localStorage.setItem(PLAYER_NAME_KEY, val); } catch (_) {}
+    return val;
+  }
+  return 'พ่อค้าเร่';
+}
+
 function startGame(loadedState) {
-  state = loadedState || createFreshState();
+  state = loadedState || createFreshState(getInputPlayerName());
   const nextSug = PORTS.find(p => p.id !== state.portId && state.shipTier >= p.reqShip) || PORTS[1];
   ui.selectedPortId = nextSug.id;
   ui.sailing = null;
@@ -2278,6 +2443,7 @@ function startGame(loadedState) {
   resizeCanvas();
   renderAll();
   saveState();
+  startTimerLoop();
   if (animFrameId) cancelAnimationFrame(animFrameId);
   animFrameId = requestAnimationFrame(drawSeaMap);
 }
@@ -2285,7 +2451,7 @@ function startGame(loadedState) {
 function resetNewGame() {
   clearSave();
   AudioSys.play('sail');
-  startGame(createFreshState());
+  startGame(createFreshState(getInputPlayerName()));
   showToast('เริ่มต้นการเดินทางใหม่ที่อโยธยา!', 'good');
 }
 
@@ -2301,6 +2467,11 @@ function switchTab(tabName) {
 }
 
 window.addEventListener('load', () => {
+  try {
+    const savedName = localStorage.getItem(PLAYER_NAME_KEY);
+    if (savedName && $('input-player-name')) $('input-player-name').value = savedName;
+  } catch (_) {}
+
   const existing = loadState();
   if (existing) {
     $('btn-continue-game').classList.remove('hidden');
@@ -2314,7 +2485,17 @@ window.addEventListener('load', () => {
   $('btn-new-game').addEventListener('click', () => {
     AudioSys.init();
     AudioSys.play('sail');
-    startGame(createFreshState());
+    startGame(createFreshState(getInputPlayerName()));
+  });
+
+  $('btn-start-top10')?.addEventListener('click', () => {
+    AudioSys.play('click');
+    openLeaderboardModal();
+  });
+
+  $('btn-top10')?.addEventListener('click', () => {
+    AudioSys.play('click');
+    openLeaderboardModal();
   });
 
   $('btn-sail').addEventListener('click', startSailing);
