@@ -3,6 +3,14 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#18100a" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="วาณิชอโยธยา" />
+<link rel="manifest" href="./manifest.json" />
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+<link rel="apple-touch-icon" href="./icon-192.png" />
 <title>วาณิชแห่งอโยธยา — เกมค้าขาย หาเส้นสาย ไต่ยศขุนนาง</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -186,6 +194,9 @@ button:focus-visible, [tabindex]:focus-visible { outline: 2px solid #e0af56; out
         </button>
         <button id="btn-start-top10" class="py-3 px-4 rounded-xl bg-black/45 hover:bg-black/65 gold-border text-amber-200 font-bold text-sm transition">
           🏆 Top 10
+        </button>
+        <button id="btn-install-pwa" class="hidden py-3 px-4 rounded-xl bg-sky-700 hover:bg-sky-600 text-white font-bold text-sm transition shadow-lg">
+          📲 ติดตั้งแอป
         </button>
       </div>
     </div>
@@ -2582,6 +2593,30 @@ window.addEventListener('load', () => {
     if (e.key === 'Escape' && !ui.modalLock && !$('modal-overlay').classList.contains('hidden')) {
       closeModal();
     }
+  });
+
+
+  // PWA Service Worker & Install Prompt
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+  let deferredInstallPrompt = null;
+  const installBtn = $('btn-install-pwa');
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    if (installBtn) installBtn.classList.remove('hidden');
+  });
+  installBtn?.addEventListener('click', async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    try { await deferredInstallPrompt.userChoice; } catch (_) {}
+    deferredInstallPrompt = null;
+    installBtn.classList.add('hidden');
+  });
+  window.addEventListener('appinstalled', () => {
+    if (installBtn) installBtn.classList.add('hidden');
+    showToast('ติดตั้งแอป วาณิชแห่งอโยธยา เรียบร้อย!', 'good');
   });
 
   window.addEventListener('resize', resizeCanvas);
